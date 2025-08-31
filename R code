@@ -1,5 +1,5 @@
 
-# Load Required packages 
+# load Required packages 
 library(readxl)
 library(tidyr)
 library(ggplot2)
@@ -12,10 +12,10 @@ library(coin)
 library(stringr)
 library(tidyverse)
 
-# Read the training attitudes Excel sheet
+# read the training attitudes Excel sheet
 df_attitudes <- read_excel("NDS2024_training_data.xlsx", sheet = "training_attitudes")
 
-# Convert to a 3-scale likert  
+# convert to a 3-scale likert  
 df_attitudes <- df_attitudes %>%
   mutate(score_chr = case_when(
     score_chr %in% c("somewhat_agree", "strongly_agree") ~ "agree",
@@ -29,13 +29,13 @@ df_attitudes <- df_attitudes %>%
     score_chr == "agree" ~ 2,
     TRUE ~ NA_real_))
 
-# Reshape data and convert to ordinal factors
+# reshape data and convert to ordinal factors
 df_attitudes <- df_attitudes %>%
   dplyr::select(person_id, statement, score_int) %>%
   pivot_wider(names_from = statement, values_from = score_int) %>%
   mutate(across(-person_id, ~ factor(.x, levels = c(0, 1, 2), ordered = TRUE)))
 
-# Reshape data to long format and exclude NA values
+# reshape data to long format and exclude NA values
 df_long <- df_attitudes %>%
   pivot_longer(
     cols = -person_id,
@@ -45,7 +45,7 @@ df_long <- df_attitudes %>%
   filter(!is.na(score_int)) %>%
   mutate(score_int = factor(score_int, levels = c(0, 1, 2)))
 
-# View bar plot 
+# view bar plot 
 ggplot(df_long, aes(x = score_int, fill = score_int)) +
   geom_bar() +
   facet_wrap(~ statement, scales = "free_y") +
@@ -60,18 +60,18 @@ ggplot(df_long, aes(x = score_int, fill = score_int)) +
   ) +
   theme_minimal(base_size = 14)
 
-# View descriptive statistics 
+# view descriptive statistics 
 desc <- df_attitudes %>%
   dplyr::select(-person_id) %>%
   tidySEM::descriptives()
 desc <- desc[, c("name", "type", "n", "missing", "unique", "mode", "mode_value", "v")]
 desc
 
-# Prepare data for LCA 
+# prepare data for LCA 
 df_lca <- df_attitudes %>%
   dplyr::select(-person_id)
 
-# Perform LCA
+# perform LCA
 set.seed(123)
 if (file.exists("res_LCA.rds")) {
   res <- readRDS("res_LCA.rds")
@@ -80,23 +80,23 @@ if (file.exists("res_LCA.rds")) {
   saveRDS(res, file = "res_LCA.rds")
 }
 
-# Model fit table 
+# model fit table 
 fit <- table_fit(res)
 fit[, c("Name", "LL", "n", "Parameters", "BIC", "Entropy", "prob_min",
         "n_min", "np_ratio", "np_local", "prob_max")]
 
-# Scree plot 
+# scree plot 
 plot(fit)
 
-# Choose optimal number of classes 
+# choose optimal number of classes 
 res_final <- res[[3]]
 
-# Results table 
+# results table 
 tab <- table_prob(res_final)
 reshape(tab, direction = "wide", v.names = "Probability", timevar = "group",
         idvar = c("Variable", "Category"))
 
-# Results plot 
+# results plot 
 p <- plot_prob(res_final, bw = TRUE)
 p +
   scale_fill_manual(
@@ -110,56 +110,56 @@ p +
     plot.margin = unit(c(1, 1, 2, 2), "lines")
   )
 
-# View class proportions
+# view class proportions
 class_prob(res_final, type = "sum.posterior")
 
 #
 # Wilcoxon signed-rank test (Pratt's method)
 #
 
-# Define Likert items
+# define Likert items
 likert_items <- c(
   "difficult_to_attend", "not_right_for_me", "common_sense", "train_dog_myself",
   "value_ongoing_training", "everybody_training_classes", "training_class_fun",
   "dog_training_difficult", "dog_benefitted", "not_necessary")
 
-# Convert to numeric 
+# convert to numeric 
 df <- df_attitudes %>%
   mutate(across(
     .cols = -c(person_id),
     .fns = ~ as.numeric(as.character(.))
   ))
 
-# Assign classes 
+# assign classes 
 post_probs <- as.data.frame(class_prob(res_final, type = "individual"))
 post_probs <- post_probs %>% 
   rename(pred_class = individual.predicted)
 df <- df %>%
   mutate(pred_class = post_probs$pred_class)
 
-# Split data by class 
+# split data by class 
 df_class1 <- df %>% filter(pred_class == 1)
 df_class2 <- df %>% filter(pred_class == 2)
 df_class3 <- df %>% filter(pred_class == 3)
 
-# Initialize list to store results
+# initialize list to store results
 pval_list1 <- list()
 
-# Loop through unique pairs
+# loop through unique pairs
 set.seed(123)
 for (i in 1:(length(likert_items) - 1)) {
   for (j in (i + 1):length(likert_items)) {
     var1 <- likert_items[i]
     var2 <- likert_items[j]
     
-    # Run Wilcoxon signed-rank test 
+    # run Wilcoxon signed-rank test 
     test1 <- wilcoxsign_test(
       as.formula(paste(var1, "~", var2)),
       data = df_class1,
       distribution = "approximate"
     )
     
-    # Store p-value
+    # store p-value
     pval_list1[[paste(var1, var2, sep = "_vs_")]] <- data.frame(
       variable_1 = var1,
       variable_2 = var2,
@@ -168,31 +168,31 @@ for (i in 1:(length(likert_items) - 1)) {
   }
 }
 
-# Combine results into a table
+# combine results into a table
 pval_table1 <- do.call(rbind, pval_list1)
 rownames(pval_table1) <- NULL
 
-# View result
+# view result
 pval_table1
 
-# Initialize list to store results
+# initialize list to store results
 pval_list2 <- list()
 
-# Loop through unique pairs
+# loop through unique pairs
 set.seed(123)
 for (i in 1:(length(likert_items) - 1)) {
   for (j in (i + 1):length(likert_items)) {
     var1 <- likert_items[i]
     var2 <- likert_items[j]
     
-    # Run Wilcoxon signed-rank test 
+    # run Wilcoxon signed-rank test 
     test2 <- wilcoxsign_test(
       as.formula(paste(var1, "~", var2)),
       data = df_class2,
       distribution = "approximate"
     )
     
-    # Store p-value
+    # store p-value
     pval_list2[[paste(var1, var2, sep = "_vs_")]] <- data.frame(
       variable_1 = var1,
       variable_2 = var2,
@@ -201,11 +201,11 @@ for (i in 1:(length(likert_items) - 1)) {
   }
 }
 
-# Combine results into a table
+# combine results into a table
 pval_table2 <- do.call(rbind, pval_list2)
 rownames(pval_table2) <- NULL
 
-# View result
+# view result
 pval_table2
 
 # p-value plot
@@ -245,24 +245,24 @@ ggplot(pval_lower_triangle, aes(x = variable_1, y = variable_2, fill = p_value))
     panel.grid = element_blank()
   )
 
-# Initialize list to store results
+# initialize list to store results
 pval_list3 <- list()
 
-# Loop through unique pairs
+# loop through unique pairs
 set.seed(123)
 for (i in 1:(length(likert_items) - 1)) {
   for (j in (i + 1):length(likert_items)) {
     var1 <- likert_items[i]
     var2 <- likert_items[j]
     
-    # Run Wilcoxon signed-rank test (Pratt method)
+    # run Wilcoxon signed-rank test (Pratt method)
     test3 <- wilcoxsign_test(
       as.formula(paste(var1, "~", var2)),
       data = df_class3,
       distribution = "approximate"
     )
     
-    # Store the p-value
+    # store the p-value
     pval_list3[[paste(var1, var2, sep = "_vs_")]] <- data.frame(
       variable_1 = var1,
       variable_2 = var2,
@@ -271,21 +271,21 @@ for (i in 1:(length(likert_items) - 1)) {
   }
 }
 
-# Combine results into a table
+# combine results into a table
 pval_table3 <- do.call(rbind, pval_list3)
 rownames(pval_table3) <- NULL
 
-# View result
+# view result
 pval_table3
 
 #
 # Auxiliary analysis (Attended classes)
 #
 
-# Read the training history excel sheet 
+# read the training history excel sheet 
 df_hist <- read_excel("NDS2024_training_data.xlsx", sheet = "training_history")
 
-# Create dummy variable and remove the original columns
+# create dummy variable and remove the original columns
 df_hist <- df_hist %>%
   mutate(training_dummy = case_when(
     present_training == "currently_take" ~ 1,
@@ -298,7 +298,7 @@ df_hist <- df_hist %>%
 # convert NAQ values 
 df_hist$future_training[df_hist$future_training == "NAQ"] <- NA
 
-# Combine data frames 
+# combine data frames 
 df <- df %>%
   left_join(df_hist, by = "person_id")
 
@@ -319,17 +319,17 @@ table(df$training_dummy)
 df$future_training <- as.factor(df$future_training)
 df_fut <- mx_dummies(df$future_training)
 
-# Create model string
+# create model string
 model_str <- paste(colnames(df_fut), "| t1", collapse = "\n")
 
-# Run BCH
+# run BCH
 aux_fut <- BCH(res_final, model = model_str, data = df_fut)
 
-# Output
+# output
 lr_test(aux_fut)
 table_prob(aux_fut)
 
-# View distribution
+# view distribution
 table(df$future_training)
 
 #
@@ -414,7 +414,7 @@ table_results(aux_open)
 # Auxiliary analysis (Owner demographics)
 #
 
-# Read the owner demographic excel sheet 
+# read the owner demographic excel sheet 
 df_owner <- read_excel("NDS2024_training_data.xlsx", sheet = "owner_demographics")
 
 # remove variables 
@@ -461,14 +461,14 @@ df$person_age <- mxFactor(
   ordered = TRUE
 )
 
-# Run BCH
+# run BCH
 aux_age <- BCH(res_final, data = df$person_age)
 
-# Output
+# output
 lr_test(aux_age)
 table_prob(aux_age)
 
-# Convert to numeric
+# convert to numeric
 df$household_ages_0_6 <- as.numeric(as.character(df$household_ages_0_6))
 df$household_ages_7_11 <- as.numeric(as.character(df$household_ages_7_11))
 df$household_ages_12_14 <- as.numeric(as.character(df$household_ages_12_14))
@@ -484,11 +484,13 @@ df$child_dummy <- ifelse(
   ) > 0, 1, 0
 )
 
+# view child dummy
 table(df$child_dummy)
 
+# convert to factor 
 df$child_dummy <- as.factor(df$child_dummy)
 
-# Run BCH
+# run BCH
 aux_child <- BCH(res_final, data = df$child_dummy)
 lr_test(aux_child)
 table_prob(aux_child)
@@ -497,7 +499,8 @@ table_prob(aux_child)
 df$household_ages_18_plus <- as.numeric(as.character(df$household_ages_18_plus))
 
 # view household 18+
-table(df$household_ages_18_plus)
+summary(df$household_ages_18_plus)
+sd(df$household_ages_18_plus)
 
 # BCH
 aux_18_plus <- BCH(res_final, data = df$household_ages_18_plus)
@@ -520,13 +523,13 @@ df$gender <- ifelse(df$gender %in% c("non_binary", "not_listed"),
 df$gender <- as.factor(df$gender)
 df_gen <- mx_dummies(df$gender)
 
-# Create model string
+# create model string
 model_str <- paste(colnames(df_gen), "| t1", collapse = "\n")
 
-# Run BCH
+# run BCH
 aux_gen <- BCH(res_final, model = model_str, data = df_gen)
 
-# Output
+# output
 lr_test(aux_gen)
 table_prob(aux_gen)
 
@@ -546,13 +549,13 @@ table(df$nation)
 df$nation <- as.factor(df$nation)
 df_nat <- mx_dummies(df$nation)
 
-# Create model string
+# create model string
 model_str <- paste(colnames(df_nat), "| t1", collapse = "\n")
 
-# Run BCH
+# run BCH
 aux_nat <- BCH(res_final, model = model_str, data = df_nat)
 
-# Output
+# output
 lr_test(aux_nat)
 table_prob(aux_nat)
 
@@ -560,7 +563,7 @@ table_prob(aux_nat)
 # Auxiliary analysis (Dog demographics)
 #
 
-# Read the training history excel sheet 
+# read the training history excel sheet 
 df_dog <- read_excel("NDS2024_training_data.xlsx", sheet = "dog_demographics")
 
 df_dog_first <- df_dog %>%
@@ -582,7 +585,10 @@ df <- df %>%
     by = "person_id"
   )
 
+# convert to numeric 
 df$acquisition_year <- as.numeric(as.character(df$acquisition_year))
+
+# view acquisition year 
 summary(df$acquisition_year)
 sd(df$acquisition_year)
 
@@ -591,6 +597,7 @@ aux_acq_year <- BCH(res_final, data = df$acquisition_year)
 lr_test(aux_acq_year)
 table_results(aux_acq_year)
 
+# view dog age 
 summary(df$dog_age_months)
 sd(df$dog_age_months)
 
@@ -599,6 +606,7 @@ aux_dog_age <- BCH(res_final, data = df$dog_age_months)
 lr_test(aux_dog_age)
 table_results(aux_dog_age)
 
+# view first dog 
 table(df$first_dog)
 df$first_dog[df$first_dog == "NAQ"] <- NA
 df$first_dog[df$first_dog == "no"]  <- "No"
@@ -610,6 +618,7 @@ aux_first <- BCH(res_final, data = df$first_dog)
 lr_test(aux_first)
 table_prob(aux_first)
 
+# view sex neuter 
 table(df$sex_neuter)
 df$sex_neuter[df$sex_neuter == "NAQ"] <- NA
 
@@ -617,16 +626,17 @@ df$sex_neuter[df$sex_neuter == "NAQ"] <- NA
 df$sex_neuter <- as.factor(df$sex_neuter)
 df_sex_nue <- mx_dummies(df$sex_neuter)
 
-# Create model string
+# create model string
 model_str <- paste(colnames(df_sex_nue), "| t1", collapse = "\n")
 model_str
 
-# Run BCH
+# run BCH
 aux_sex_nue <- BCH(res_final, model = model_str, data = df_sex_nue)
 # Output
 lr_test(aux_sex_nue)
 table_prob(aux_sex_nue)
 
+# view breed type 
 table(df$breed_type)
 df$breed_type[df$breed_type == "NAQ"] <- NA
 
@@ -634,13 +644,13 @@ df$breed_type[df$breed_type == "NAQ"] <- NA
 df$breed_type <- as.factor(df$breed_type)
 df_breed_type <- mx_dummies(df$breed_type)
 
-# Create model string
+# create model string
 model_str <- paste(colnames(df_breed_type), "| t1", collapse = "\n")
 
-# Run BCH
+# run BCH
 aux_breed_type <- BCH(res_final, model = model_str, data = df_breed_type)
 
-# Output
+# output
 lr_test(aux_breed_type)
 table_prob(aux_breed_type)
 
