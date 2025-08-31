@@ -1,5 +1,5 @@
 
-# load Required packages 
+# load required packages 
 library(readxl)
 library(tidyr)
 library(ggplot2)
